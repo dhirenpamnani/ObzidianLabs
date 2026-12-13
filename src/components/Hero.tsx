@@ -1,198 +1,191 @@
-import { useEffect, useRef, useState } from "react";
-import { motion } from "framer-motion";
-import { ChevronDown } from "lucide-react";
+import { useEffect, useRef, useState } from 'react'
+import { ArrowDown } from 'lucide-react'
 
-const FRAME_COUNT = 26;
-const START_DELAY_MS = 2000;
-const PASS_DURATION_MS = 2000; // one forward sweep; round trip (there + back) is well under the original 5s clip
-const frameSrc = (i: number) => `./frames/ezgif-frame-${String(i).padStart(3, "0")}.jpg`;
+import { createProgram, startRenderLoop } from '@/lib/render-loop'
+import { LiquidButton } from '@/components/ui/liquid-glass-button'
 
-export default function Hero() {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const imagesRef = useRef<HTMLImageElement[]>([]);
-  const currentFrameRef = useRef(1);
-  const isPausedRef = useRef(false);
-  const [ready, setReady] = useState(false);
-  const [pauseCapable, setPauseCapable] = useState(false);
+/*
+ * Section 1: animated shader hero, adapted from
+ * https://21st.dev/@ravikatiyar162/components/animated-shader-hero
+ * Shader by Matthias Hurrle (@atzedent), recolored to Obzidian orange on ink.
+ *
+ * Runtime handling follows the DhirenPamnani hero: WebGL2 only on real GPUs,
+ * capped at 30fps, paused off-screen, one static frame for reduced motion.
+ */
 
-  // Only mouse/trackpad users get the hover-to-pause interaction; on touch
-  // devices the animation just loops continuously.
-  useEffect(() => {
-    const mq = window.matchMedia("(hover: hover) and (pointer: fine)");
-    const update = () => setPauseCapable(mq.matches);
-    update();
-    mq.addEventListener("change", update);
-    return () => mq.removeEventListener("change", update);
-  }, []);
+const VERTEX_SRC = `#version 300 es
+precision highp float;
+in vec4 position;
+void main(){gl_Position=position;}`
 
-  const draw = (index: number) => {
-    const canvas = canvasRef.current;
-    const img = imagesRef.current[index - 1];
-    if (!canvas || !img || !img.complete || img.naturalWidth === 0) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+const FRAGMENT_SRC = `#version 300 es
+precision highp float;
+out vec4 O;
+uniform vec2 resolution;
+uniform float time;
+#define FC gl_FragCoord.xy
+#define T time
+#define R resolution
+#define MN min(R.x,R.y)
+float rnd(vec2 p){p=fract(p*vec2(12.9898,78.233));p+=dot(p,p+34.56);return fract(p.x*p.y);}
+float noise(in vec2 p){vec2 i=floor(p),f=fract(p),u=f*f*(3.-2.*f);
+  float a=rnd(i),b=rnd(i+vec2(1,0)),c=rnd(i+vec2(0,1)),d=rnd(i+1.);
+  return mix(mix(a,b,u.x),mix(c,d,u.x),u.y);}
+float fbm(vec2 p){float t=.0,a=1.;mat2 m=mat2(1.,-.5,.2,1.2);
+  for(int i=0;i<5;i++){t+=a*noise(p);p*=2.*m;a*=.5;}return t;}
+float clouds(vec2 p){float d=1.,t=.0;
+  for(float i=.0;i<3.;i++){float a=d*fbm(i*10.+p.x*.2+.2*(1.+i)*p.y+d+i*i+p);
+  t=mix(t,d,a);d=a;p*=2./(i+1.);}return t;}
+void main(void){
+  vec2 uv=(FC-.5*R)/MN,st=uv*vec2(2,1);
+  vec3 col=vec3(0);
+  // Brand: #D97757 orange, warming to a pale peach in the bright cores.
+  vec3 orange=vec3(.851,.467,.341);
+  vec3 peach=vec3(1.,.82,.72);
+  float bg=clouds(vec2(st.x+T*.4,-st.y));
+  uv*=1.-.3*(sin(T*.2)*.5+.5);
+  for(float i=1.;i<12.;i++){
+    uv+=.1*cos(i*vec2(.1+.01*i,.8)+i*i+T*.45+.1*uv.x);
+    vec2 p=uv;
+    float d=length(p);
+    vec3 tint=mix(orange,peach,.5+.5*sin(i*1.7));
+    col+=.0021/d*(cos(sin(i)*vec3(1,2,3)).x+1.3)*tint;
+    float b=noise(i+p+bg*1.731);
+    col+=.0026*b/length(max(p,vec2(b*p.x*.02,p.y)))*orange;
+    col=mix(col,vec3(bg*.26,bg*.13,bg*.085),d);
+  }
+  col+=vec3(.078,.078,.075); // ink #141413, so the edges melt into the page
+  O=vec4(col,1);
+}`
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const cw = canvas.clientWidth;
-    const ch = canvas.clientHeight;
-    if (canvas.width !== cw * dpr || canvas.height !== ch * dpr) {
-      canvas.width = cw * dpr;
-      canvas.height = ch * dpr;
-    }
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.imageSmoothingQuality = "high";
-
-    ctx.fillStyle = "#060504";
-    ctx.fillRect(0, 0, cw, ch);
-
-    // cover-fit placement of the source frame within the canvas
-    const ir = img.naturalWidth / img.naturalHeight;
-    const cr = cw / ch;
-    let dw: number, dh: number, dx: number, dy: number;
-    if (ir > cr) {
-      dh = ch;
-      dw = ch * ir;
-      dx = (cw - dw) / 2;
-      dy = 0;
-    } else {
-      dw = cw;
-      dh = cw / ir;
-      dx = 0;
-      dy = (ch - dh) / 2;
-    }
-    ctx.drawImage(img, dx, dy, dw, dh);
-
-    // mask the small watermark baked into the source frames' top-right corner
-    ctx.fillStyle = "#060504";
-    ctx.fillRect(dx + dw * 0.8, dy, dw * 0.2, dh * 0.12);
-  };
+function useShaderBackground() {
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const [ready, setReady] = useState(false)
 
   useEffect(() => {
-    let loadedCount = 0;
-    const imgs: HTMLImageElement[] = [];
-    for (let i = 1; i <= FRAME_COUNT; i++) {
-      const img = new Image();
-      img.decoding = "async";
-      img.src = frameSrc(i);
-      img.onload = () => {
-        loadedCount += 1;
-        if (i === 1) draw(1);
-        if (loadedCount === FRAME_COUNT) setReady(true);
-      };
-      imgs.push(img);
+    const canvas = canvasRef.current
+    if (!canvas) return
+    // A software-only WebGL2 would pin the CPU; keep the flat background instead.
+    const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, failIfMajorPerformanceCaveat: true })
+    if (!gl) return
+    const program = createProgram(gl, VERTEX_SRC, FRAGMENT_SRC)
+    if (!program) return
+
+    const buffer = gl.createBuffer()
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, 1, -1, -1, 1, 1, 1, -1]), gl.STATIC_DRAW)
+    const position = gl.getAttribLocation(program, 'position')
+    gl.enableVertexAttribArray(position)
+    gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0)
+    gl.useProgram(program)
+
+    const uResolution = gl.getUniformLocation(program, 'resolution')
+    const uTime = gl.getUniformLocation(program, 'time')
+
+    let lastSeconds = 0
+    const draw = (seconds: number) => {
+      lastSeconds = seconds
+      gl.uniform2f(uResolution, canvas.width, canvas.height)
+      gl.uniform1f(uTime, seconds)
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     }
-    imagesRef.current = imgs;
 
-    const onResize = () => draw(currentFrameRef.current);
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    const resize = () => {
+      // The shader is fill-rate heavy; ~1x density reads just as clean.
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.25)
+      const w = Math.max(1, Math.round(canvas.clientWidth * dpr))
+      const h = Math.max(1, Math.round(canvas.clientHeight * dpr))
+      if (canvas.width === w && canvas.height === h) return
+      canvas.width = w
+      canvas.height = h
+      gl.viewport(0, 0, w, h)
+      draw(lastSeconds)
+    }
+    resize()
+    const ro = new ResizeObserver(resize)
+    ro.observe(canvas)
 
-  // Autoplaying ping-pong loop: forward through all frames, then back, forever.
-  // Starts a couple seconds after the frames are ready rather than on scroll.
-  // Time only accrues while not paused, so hovering freezes the current frame
-  // in place and resumes smoothly from there rather than jumping ahead.
-  useEffect(() => {
-    if (!ready) return;
-    let rafId = 0;
-    let lastTimestamp: number | null = null;
-    let virtualElapsed = 0;
-
-    const tick = (now: number) => {
-      if (lastTimestamp === null) lastTimestamp = now;
-      const delta = now - lastTimestamp;
-      lastTimestamp = now;
-      if (!isPausedRef.current) {
-        virtualElapsed += delta;
-      }
-
-      const cycle = PASS_DURATION_MS * 2;
-      const elapsed = virtualElapsed % cycle;
-      const frameFloat =
-        elapsed < PASS_DURATION_MS
-          ? 1 + (elapsed / PASS_DURATION_MS) * (FRAME_COUNT - 1)
-          : FRAME_COUNT - ((elapsed - PASS_DURATION_MS) / PASS_DURATION_MS) * (FRAME_COUNT - 1);
-      const frame = Math.round(frameFloat);
-      currentFrameRef.current = frame;
-      draw(frame);
-      rafId = requestAnimationFrame(tick);
-    };
-
-    const timeoutId = window.setTimeout(() => {
-      rafId = requestAnimationFrame(tick);
-    }, START_DELAY_MS);
+    // Start a few seconds in, so the first frame already has motion in it.
+    const stopLoop = startRenderLoop({ target: canvas, fps: 30, draw: (s) => draw(s + 4) })
+    setReady(true)
 
     return () => {
-      window.clearTimeout(timeoutId);
-      cancelAnimationFrame(rafId);
-    };
-  }, [ready]);
+      stopLoop()
+      ro.disconnect()
+      gl.deleteBuffer(buffer)
+      gl.deleteProgram(program)
+    }
+  }, [])
+
+  return { canvasRef, ready }
+}
+
+const SERVICES_LINE = ['AI Integrations', 'Automated Workflows', 'Custom Software', '3D Web Experiences']
+
+export default function Hero() {
+  const { canvasRef, ready } = useShaderBackground()
 
   return (
-    <section
-      id="top"
-      className="relative flex h-screen w-full items-center justify-center overflow-hidden bg-obsidian"
-    >
-      <div className="absolute inset-0 m-auto aspect-video w-full max-w-[960px] max-h-[80vh]">
-        {!ready && (
-          <img
-            src={frameSrc(1)}
-            alt="Obzidian Labs"
-            className="absolute inset-0 h-full w-full object-contain opacity-[0.85]"
-          />
-        )}
-        <canvas
-          ref={canvasRef}
-          className={`absolute inset-0 h-full w-full transition-opacity duration-700 ${
-            ready ? "opacity-[0.85]" : "opacity-0"
-          }`}
-        />
-      </div>
+    <section id="top" className="relative flex min-h-svh w-full items-center justify-center overflow-hidden bg-obz-ink">
+      <canvas
+        ref={canvasRef}
+        aria-hidden
+        className={`absolute inset-0 h-full w-full touch-none transition-opacity duration-[1200ms] ${ready ? 'opacity-100' : 'opacity-0'}`}
+      />
+      {/* Fallback / ambient glow, also keeps the copy legible over the shader */}
+      <div className="pointer-events-none absolute left-1/2 top-1/2 h-[820px] w-[820px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(217,119,87,0.16),transparent_70%)]" />
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_60%_45%_at_50%_50%,rgba(20,20,19,0.55),rgba(20,20,19,0.2)_60%,transparent_85%)]" />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-b from-transparent to-obz-ink" />
 
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_45%,rgba(249,115,22,0.18),transparent_60%)]" />
+      <div className="relative z-10 mx-auto flex max-w-5xl flex-col items-center px-6 pb-16 pt-28 text-center">
+        {/* Badge */}
+        <div className="mb-8 animate-fade-in-down">
+          <div className="flex items-center gap-2.5 rounded-full border border-obz-orange/35 bg-obz-orange/10 px-5 py-2 text-xs font-medium tracking-[0.18em] text-obz-orange backdrop-blur-md">
+            <span className="h-1.5 w-1.5 rounded-full bg-obz-orange shadow-[0_0_10px_2px_rgba(217,119,87,0.7)]" />
+            AI ENGINEERING STUDIO
+          </div>
+        </div>
 
-      {pauseCapable && (
-        <div
-          aria-hidden="true"
-          onMouseEnter={() => {
-            isPausedRef.current = true;
-          }}
-          onMouseLeave={() => {
-            isPausedRef.current = false;
-          }}
-          className="absolute inset-0 z-20 m-auto aspect-square w-[40%] max-w-[400px]"
-        />
-      )}
-
-      <motion.div
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.7, ease: "easeOut" }}
-        className="relative z-10 flex flex-col items-center px-6 text-center"
-      >
-        <span className="mb-5 rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-xs font-semibold tracking-[0.2em] text-ember-300 backdrop-blur-md">
-          AI CONSULTING &amp; ENGINEERING
-        </span>
-        <h1 className="font-heading text-4xl font-semibold leading-[1.05] text-white sm:text-6xl md:text-7xl">
-          We build the <span className="text-gradient-ember">gravity</span>
-          <br className="hidden sm:block" /> behind your product.
+        {/* Headline */}
+        <h1 className="animate-fade-in-up pb-1 text-[clamp(48px,8.5vw,112px)] font-medium leading-[0.98] tracking-[-0.025em] anim-delay-200">
+          <span className="text-gradient-light">Obzidian Labs</span>
         </h1>
-        <p className="mt-6 max-w-xl text-base text-white/60 sm:text-lg">
-          Obzidian Labs designs 3D web experiences, custom software, and AI systems
-          that pull your business into its next orbit.
+        <p className="mt-3 animate-fade-in-up pb-1 text-[clamp(26px,4vw,48px)] font-medium leading-[1.1] tracking-[-0.02em] anim-delay-400">
+          <span className="text-gradient-orange">Forging AI into everyday work.</span>
         </p>
-      </motion.div>
 
-      <div className="absolute bottom-9 z-10 flex flex-col items-center gap-2 text-white/40">
-        <span className="text-[11px] font-medium tracking-[0.3em]">SCROLL</span>
-        <motion.span
-          animate={{ y: [0, 6, 0] }}
-          transition={{ duration: 1.6, repeat: Infinity, ease: "easeInOut" }}
-        >
-          <ChevronDown size={18} />
-        </motion.span>
+        {/* Subtitle */}
+        <p className="mx-auto mt-6 max-w-2xl animate-fade-in-up text-[17px] leading-relaxed text-obz-tagline anim-delay-600 sm:text-lg">
+          AI engineering studio: Claude integrations, workflow automation, custom software and interactive 3D
+          websites.
+        </p>
+
+        <ul className="mt-7 flex animate-fade-in-up flex-wrap justify-center gap-2.5 anim-delay-600">
+          {SERVICES_LINE.map((s) => (
+            <li key={s} className="rounded-full border border-white/15 px-3.5 py-1.5 text-xs text-white/70">
+              {s}
+            </li>
+          ))}
+        </ul>
+
+        {/* CTAs */}
+        <div className="mt-10 flex animate-fade-in-up flex-col items-center gap-4 anim-delay-800 sm:flex-row sm:gap-5">
+          <LiquidButton href="#contact" size="lg" variant="accent" arrow>
+            Book a free AI consult
+          </LiquidButton>
+          <LiquidButton href="#services" size="lg">
+            See what we build
+          </LiquidButton>
+        </div>
       </div>
+
+      <a
+        href="#services"
+        aria-label="Scroll to services"
+        className="absolute bottom-7 left-1/2 z-10 -translate-x-1/2 text-white/40 hover:text-white/70"
+      >
+        <ArrowDown className="size-5 animate-cue" strokeWidth={1.6} />
+      </a>
     </section>
-  );
+  )
 }
