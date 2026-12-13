@@ -54,7 +54,7 @@ export default function Navbar() {
             </a>
           ))}
           <LiquidButton href="#contact" size="sm">
-            Contact
+            Contact us
           </LiquidButton>
         </div>
 
@@ -94,7 +94,7 @@ export default function Navbar() {
           </a>
         ))}
         <a href="#contact" onClick={() => setOpen(false)} className="text-base text-obz-orange">
-          Contact
+          Contact us
         </a>
       </div>
     </>

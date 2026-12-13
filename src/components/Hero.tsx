@@ -150,12 +150,12 @@ export default function Hero() {
         <h1 className="animate-fade-in-up pb-1 text-[clamp(48px,8.5vw,112px)] font-medium leading-[0.98] tracking-[-0.025em] anim-delay-200">
           <span className="text-gradient-light">Obzidian Labs</span>
         </h1>
-        <p className="mt-3 animate-fade-in-up pb-1 text-[clamp(26px,4vw,48px)] font-medium leading-[1.1] tracking-[-0.02em] anim-delay-400">
+        <p className="mt-3 animate-fade-in-up text-balance pb-1 text-[clamp(26px,4vw,48px)] font-medium leading-[1.1] tracking-[-0.02em] anim-delay-400">
           <span className="text-gradient-orange">Forging AI into everyday work.</span>
         </p>
 
         {/* Subtitle */}
-        <p className="mx-auto mt-6 max-w-2xl animate-fade-in-up text-[17px] leading-relaxed text-obz-tagline anim-delay-600 sm:text-lg">
+        <p className="mx-auto mt-6 max-w-2xl animate-fade-in-up text-pretty text-[16px] leading-relaxed text-obz-tagline anim-delay-600 sm:text-lg">
           AI engineering studio: Claude integrations, workflow automation, custom software and interactive 3D
           websites.
         </p>

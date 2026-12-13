@@ -11,18 +11,18 @@ const PHONE_TEL = '+918104506566'
 
 export default function Contact() {
   return (
-    <footer id="contact" className="relative overflow-hidden bg-obz-white px-5 pb-10 text-obz-ink pt-28 sm:px-12 sm:pt-32">
+    <footer id="contact" className="relative overflow-hidden rounded-t-[32px] bg-obz-white px-5 pb-10 text-obz-ink pt-28 sm:px-12 sm:pt-32">
       <div className="pointer-events-none absolute -bottom-40 -left-24 h-[460px] w-[460px] rounded-full bg-[radial-gradient(circle,rgba(217,119,87,0.14),transparent_70%)]" />
       <div className="pointer-events-none absolute -right-32 top-10 h-[380px] w-[380px] rounded-full bg-[radial-gradient(circle,rgba(217,119,87,0.07),transparent_70%)]" />
 
       <div className="relative mx-auto max-w-[1200px]">
-        <Reveal className="mb-20 max-w-3xl">
+        <Reveal className="mb-14 max-w-3xl sm:mb-20">
           <p className="mb-4 text-[11px] font-semibold tracking-[0.16em] text-obz-orange">CONTACT</p>
-          <h2 className="text-[clamp(32px,4.5vw,52px)] font-medium leading-[1.08] tracking-[-0.02em] text-obz-ink">
-            Ready to put your <span className="whitespace-nowrap text-obz-orange">AI to work?</span>
+          <h2 className="text-balance text-[clamp(30px,4.5vw,52px)] font-medium leading-[1.08] tracking-[-0.02em] text-obz-ink">
+            Let's build something <span className="whitespace-nowrap text-obz-orange">reliable.</span>
           </h2>
           <p className="mt-5 max-w-xl text-base leading-relaxed text-obz-muted sm:text-[17px]">
-            Tell us where your team loses time. We'll show you what can be automated, integrated or built, free.
+            Got a software problem, an underused AI subscription, an idea that needs building, or a system that needs improving? Let's talk.
           </p>
 
           <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-4">
@@ -48,12 +48,12 @@ export default function Contact() {
           <div className="space-y-3">
             <Wordmark tone="light" />
             <p className="max-w-sm text-[13px] leading-relaxed text-obz-muted">
-              AI integrations, automation, custom software and 3D web. Forged for real work.
+              Forging AI into everyday work.
             </p>
           </div>
           <div className="flex flex-col gap-4 md:items-end">
             <nav aria-label="Footer" className="flex flex-wrap gap-7">
-              {[...NAV_LINKS, { label: 'Back to top', href: '#top' }].map((link) => (
+              {[...NAV_LINKS, { label: 'Home', href: '#top' }].map((link) => (
                 <a key={link.href} href={link.href} className="text-[13px] text-obz-muted transition-colors hover:text-obz-ink">
                   {link.label}
                 </a>

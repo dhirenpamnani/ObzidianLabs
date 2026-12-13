@@ -100,7 +100,7 @@ Section intro: *Whether you're getting started with AI or scaling what you've bu
 ---
 
 **1. AI Integrations & Claude Setup**
-Connect Claude and other AI models to your data, documents and tools. We configure projects, connectors and custom integrations so your AI answers with your business context, not generic guesses.
+Connect Claude and other AI models to your data, documents and tools. We configure projects, connectors, and custom integrations to maximize your AI subscription's output and token efficiency.
 
 ---
 
@@ -128,7 +128,7 @@ Immersive, high-performance 3D web experiences that make your brand impossible t
 
 **Recommended:**
 
-> ## Your team has AI. Now make it work.
+> ## Behind every solution we build is a focus on solving real business problems
 >
 > Most businesses use AI the way they'd use a search bar: one question at a time. We take it further. Obzidian Labs connects AI to the systems you already run, automates the tasks that eat your week, and builds dashboards that turn your data into decisions. You get less busywork, faster answers and a team that spends its time on what matters.
 >
@@ -142,8 +142,8 @@ Alternate (shorter):
 
 Optional stat row that can float over the animation (use real numbers once you have them; these are placeholders):
 - **10+ hrs** saved per person, per week *(placeholder)*
-- **Days, not months** to first automation
-- **1 partner** for AI, software and web
+- **Problem first**, then the right tool for the job
+- **Built to last**: reliable systems designed for real-world scale
 
 ---
 
@@ -174,12 +174,12 @@ Electron · Tauri · WPF · Docker · AWS · Azure · Vercel · GitHub Actions
 
 ### 2f. Closing CTA / Footer (bonus)
 
-> ## Ready to put your AI to work?
-> Tell us where your team loses time. We'll show you what can be automated, integrated or built, free.
+> ## Let's build something reliable.
+> Got a software problem, an underused AI subscription, an idea that needs building, or a system that needs improving? Let's talk.
 > **[Book a free AI audit]**
 
 Footer tagline:
-> **Obzidian Labs:** AI integrations, automation, custom software and 3D web. Forged for real work.
+> **Obzidian Labs:** Forging AI into everyday work.
 
 ---
 

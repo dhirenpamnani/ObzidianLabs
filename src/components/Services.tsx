@@ -11,7 +11,7 @@ const SERVICES = [
     title: 'AI Integrations & Claude Setup',
     stack: 'Claude · Projects · MCP connectors',
     overview:
-      'Connect Claude and other AI models to your data, documents and tools. We configure projects, connectors and custom integrations so your AI answers with your business context, not generic guesses.',
+      'Connect Claude and other AI models to your data, documents and tools. We configure projects, connectors, and custom integrations to maximize your AI subscription’s output and token efficiency.',
     imageUrl: img('integrations'),
     imageAlt: 'A network of connected glass cubes',
   },
@@ -46,7 +46,7 @@ const SERVICES = [
 
 export default function Services() {
   return (
-    <section id="services" className="relative bg-[linear-gradient(to_bottom,var(--color-obz-ink)_50%,var(--color-obz-sand)_50%)] px-2 sm:px-4">
+    <section id="services" className="relative bg-obz-ink px-2 sm:px-4">
       <div className="relative overflow-hidden rounded-[32px] bg-obz-white px-5 py-24 text-obz-ink sm:rounded-[40px] sm:px-10 sm:py-32">
         {/* Soft brand glow */}
         <div className="pointer-events-none absolute -right-40 -top-40 h-[520px] w-[520px] rounded-full bg-[radial-gradient(circle,rgba(217,119,87,0.14),transparent_70%)]" />
@@ -54,7 +54,7 @@ export default function Services() {
         <div className="relative mx-auto max-w-[1240px]">
           <Reveal className="mb-14 max-w-3xl">
             <p className="mb-3 text-[11px] font-semibold tracking-[0.16em] text-obz-orange">WHAT WE DO</p>
-            <h2 className="text-[clamp(30px,4vw,44px)] font-medium leading-[1.1] tracking-[-0.02em]">
+            <h2 className="text-balance text-[clamp(28px,4vw,44px)] font-medium leading-[1.1] tracking-[-0.02em]">
               Four ways we put AI to work for you
             </h2>
             <p className="mt-4 text-base leading-relaxed text-obz-muted">
