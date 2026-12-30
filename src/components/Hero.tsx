@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowDown } from 'lucide-react'
 
-import { createProgram, startRenderLoop } from '@/lib/render-loop'
+import { createProgram, startRenderLoop, whenIdle } from '@/lib/render-loop'
 import { LiquidButton } from '@/components/ui/liquid-glass-button'
 
 /*
@@ -65,59 +65,72 @@ function useShaderBackground() {
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
-    // A software-only WebGL2 would pin the CPU; keep the flat background instead.
-    const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, failIfMajorPerformanceCaveat: true })
-    if (!gl) return
-    const program = createProgram(gl, VERTEX_SRC, FRAGMENT_SRC)
-    if (!program) return
-
-    const buffer = gl.createBuffer()
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, 1, -1, -1, 1, 1, 1, -1]), gl.STATIC_DRAW)
-    const position = gl.getAttribLocation(program, 'position')
-    gl.enableVertexAttribArray(position)
-    gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0)
-    gl.useProgram(program)
-
-    const uResolution = gl.getUniformLocation(program, 'resolution')
-    const uTime = gl.getUniformLocation(program, 'time')
-
-    let lastSeconds = 0
-    const draw = (seconds: number) => {
-      lastSeconds = seconds
-      gl.uniform2f(uResolution, canvas.width, canvas.height)
-      gl.uniform1f(uTime, seconds)
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
-    }
-
-    const resize = () => {
-      // The shader is fill-rate heavy; ~1x density reads just as clean.
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.25)
-      const w = Math.max(1, Math.round(canvas.clientWidth * dpr))
-      const h = Math.max(1, Math.round(canvas.clientHeight * dpr))
-      if (canvas.width === w && canvas.height === h) return
-      canvas.width = w
-      canvas.height = h
-      gl.viewport(0, 0, w, h)
-      draw(lastSeconds)
-    }
-    resize()
-    const ro = new ResizeObserver(resize)
-    ro.observe(canvas)
-
-    // Start a few seconds in, so the first frame already has motion in it.
-    const stopLoop = startRenderLoop({ target: canvas, fps: 30, draw: (s) => draw(s + 4) })
-    setReady(true)
-
+    // Compile the shader after first paint, so the headline isn't held up by it
+    // (the canvas fades in anyway).
+    let teardown: (() => void) | undefined
+    const cancel = whenIdle(() => {
+      teardown = mountShader(canvas, () => setReady(true))
+    })
     return () => {
-      stopLoop()
-      ro.disconnect()
-      gl.deleteBuffer(buffer)
-      gl.deleteProgram(program)
+      cancel()
+      teardown?.()
     }
   }, [])
 
   return { canvasRef, ready }
+}
+
+function mountShader(canvas: HTMLCanvasElement, onReady: () => void) {
+  // A software-only WebGL2 would pin the CPU; keep the flat background instead.
+  const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, failIfMajorPerformanceCaveat: true })
+  if (!gl) return
+  const program = createProgram(gl, VERTEX_SRC, FRAGMENT_SRC)
+  if (!program) return
+
+  const buffer = gl.createBuffer()
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, 1, -1, -1, 1, 1, 1, -1]), gl.STATIC_DRAW)
+  const position = gl.getAttribLocation(program, 'position')
+  gl.enableVertexAttribArray(position)
+  gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0)
+  gl.useProgram(program)
+
+  const uResolution = gl.getUniformLocation(program, 'resolution')
+  const uTime = gl.getUniformLocation(program, 'time')
+
+  let lastSeconds = 0
+  const draw = (seconds: number) => {
+    lastSeconds = seconds
+    gl.uniform2f(uResolution, canvas.width, canvas.height)
+    gl.uniform1f(uTime, seconds)
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+  }
+
+  const resize = () => {
+    // The shader is fill-rate heavy; ~1x density reads just as clean.
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.25)
+    const w = Math.max(1, Math.round(canvas.clientWidth * dpr))
+    const h = Math.max(1, Math.round(canvas.clientHeight * dpr))
+    if (canvas.width === w && canvas.height === h) return
+    canvas.width = w
+    canvas.height = h
+    gl.viewport(0, 0, w, h)
+    draw(lastSeconds)
+  }
+  resize()
+  const ro = new ResizeObserver(resize)
+  ro.observe(canvas)
+
+  // Start a few seconds in, so the first frame already has motion in it.
+  const stopLoop = startRenderLoop({ target: canvas, fps: 30, draw: (s) => draw(s + 4) })
+  onReady()
+
+  return () => {
+    stopLoop()
+    ro.disconnect()
+    gl.deleteBuffer(buffer)
+    gl.deleteProgram(program)
+  }
 }
 
 const SERVICES_LINE = ['AI Integrations', 'Automated Workflows', 'Custom Software', '3D Web Experiences']

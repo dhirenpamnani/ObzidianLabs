@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 
-import { createProgram, startRenderLoop } from '@/lib/render-loop'
+import { createProgram, startRenderLoop, whenNearViewport } from '@/lib/render-loop'
 import { cn } from '@/lib/utils'
 
 /*
@@ -172,65 +172,78 @@ export default function AnimatedGradient({ params = PRISM_ORANGE, className }: P
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
-    const gl = canvas.getContext('webgl', { antialias: false })
-    if (!gl) return
-    const program = createProgram(gl, VERTEX_SRC, FRAGMENT_SRC)
-    if (!program) return
-    gl.useProgram(program)
-
-    const buffer = gl.createBuffer()
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW)
-    const position = gl.getAttribLocation(program, 'a_position')
-    gl.enableVertexAttribArray(position)
-    gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0)
-
-    const u = (name: string) => gl.getUniformLocation(program, name)
-    const uTime = u('u_time')
-    const uResolution = u('u_resolution')
-    const uPixelRatio = u('u_pixelRatio')
-
-    // Static uniforms: set once.
-    gl.uniform1f(u('u_scale'), params.scale)
-    gl.uniform1f(u('u_rotation'), (params.rotation * Math.PI) / 180)
-    gl.uniform3fv(u('u_color1'), hexToRgb(params.color1))
-    gl.uniform3fv(u('u_color2'), hexToRgb(params.color2))
-    gl.uniform3fv(u('u_color3'), hexToRgb(params.color3))
-    gl.uniform1f(u('u_proportion'), params.proportion / 100)
-    gl.uniform1f(u('u_softness'), params.softness / 100)
-    gl.uniform1f(u('u_shape'), SHAPES[params.shape])
-    gl.uniform1f(u('u_shapeScale'), params.shapeSize / 100)
-    gl.uniform1f(u('u_distortion'), params.distortion / 50)
-    gl.uniform1f(u('u_swirl'), params.swirl / 100)
-    gl.uniform1f(u('u_swirlIterations'), params.swirl === 0 ? 0 : params.swirlIterations)
-
-    const resize = () => {
-      // The pattern is pixel-ratio independent, so cap the ratio for speed.
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
-      canvas.width = Math.max(1, Math.round(canvas.clientWidth * dpr))
-      canvas.height = Math.max(1, Math.round(canvas.clientHeight * dpr))
-      gl.viewport(0, 0, canvas.width, canvas.height)
-      gl.uniform2f(uResolution, canvas.width, canvas.height)
-      gl.uniform1f(uPixelRatio, dpr)
-    }
-    resize()
-    const ro = new ResizeObserver(resize)
-    ro.observe(canvas)
-
-    const speed = (params.speed / 100) * 5
-    const draw = (seconds: number) => {
-      gl.uniform1f(uTime, seconds * speed + params.offset * 0.01)
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
-    }
-    const stopLoop = startRenderLoop({ target: canvas, draw })
-
+    // This sits below the fold: skip the WebGL setup on page load and do it
+    // once the section is close to the viewport.
+    let teardown: (() => void) | undefined
+    const cancel = whenNearViewport(canvas, () => {
+      teardown = mountGradient(canvas, params)
+    })
     return () => {
-      stopLoop()
-      ro.disconnect()
-      gl.deleteBuffer(buffer)
-      gl.deleteProgram(program)
+      cancel()
+      teardown?.()
     }
   }, [params])
 
   return <canvas ref={canvasRef} aria-hidden className={cn('block h-full w-full', className)} />
+}
+
+function mountGradient(canvas: HTMLCanvasElement, params: GradientParams) {
+  const gl = canvas.getContext('webgl', { antialias: false })
+  if (!gl) return
+  const program = createProgram(gl, VERTEX_SRC, FRAGMENT_SRC)
+  if (!program) return
+  gl.useProgram(program)
+
+  const buffer = gl.createBuffer()
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW)
+  const position = gl.getAttribLocation(program, 'a_position')
+  gl.enableVertexAttribArray(position)
+  gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0)
+
+  const u = (name: string) => gl.getUniformLocation(program, name)
+  const uTime = u('u_time')
+  const uResolution = u('u_resolution')
+  const uPixelRatio = u('u_pixelRatio')
+
+  // Static uniforms: set once.
+  gl.uniform1f(u('u_scale'), params.scale)
+  gl.uniform1f(u('u_rotation'), (params.rotation * Math.PI) / 180)
+  gl.uniform3fv(u('u_color1'), hexToRgb(params.color1))
+  gl.uniform3fv(u('u_color2'), hexToRgb(params.color2))
+  gl.uniform3fv(u('u_color3'), hexToRgb(params.color3))
+  gl.uniform1f(u('u_proportion'), params.proportion / 100)
+  gl.uniform1f(u('u_softness'), params.softness / 100)
+  gl.uniform1f(u('u_shape'), SHAPES[params.shape])
+  gl.uniform1f(u('u_shapeScale'), params.shapeSize / 100)
+  gl.uniform1f(u('u_distortion'), params.distortion / 50)
+  gl.uniform1f(u('u_swirl'), params.swirl / 100)
+  gl.uniform1f(u('u_swirlIterations'), params.swirl === 0 ? 0 : params.swirlIterations)
+
+  const resize = () => {
+    // The pattern is pixel-ratio independent, so cap the ratio for speed.
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
+    canvas.width = Math.max(1, Math.round(canvas.clientWidth * dpr))
+    canvas.height = Math.max(1, Math.round(canvas.clientHeight * dpr))
+    gl.viewport(0, 0, canvas.width, canvas.height)
+    gl.uniform2f(uResolution, canvas.width, canvas.height)
+    gl.uniform1f(uPixelRatio, dpr)
+  }
+  resize()
+  const ro = new ResizeObserver(resize)
+  ro.observe(canvas)
+
+  const speed = (params.speed / 100) * 5
+  const draw = (seconds: number) => {
+    gl.uniform1f(uTime, seconds * speed + params.offset * 0.01)
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+  }
+  const stopLoop = startRenderLoop({ target: canvas, draw })
+
+  return () => {
+    stopLoop()
+    ro.disconnect()
+    gl.deleteBuffer(buffer)
+    gl.deleteProgram(program)
+  }
 }

@@ -90,3 +90,34 @@ export function createProgram(gl: WebGLRenderingContext | WebGL2RenderingContext
   }
   return program
 }
+
+/**
+ * Runs `cb` once the browser is idle after first paint (or after `timeout` ms at
+ * the latest), so heavy setup like shader compiles stays off the critical path.
+ * Returns a cancel function.
+ */
+export function whenIdle(cb: () => void, timeout = 600) {
+  if (typeof window.requestIdleCallback === 'function') {
+    const id = window.requestIdleCallback(cb, { timeout })
+    return () => window.cancelIdleCallback(id)
+  }
+  const id = window.setTimeout(cb, 1)
+  return () => window.clearTimeout(id)
+}
+
+/**
+ * Runs `cb` once `target` comes within `rootMargin` of the viewport.
+ * Returns a cancel function.
+ */
+export function whenNearViewport(target: Element, cb: () => void, rootMargin = '600px 0px') {
+  const io = new IntersectionObserver(
+    ([entry]) => {
+      if (!entry.isIntersecting) return
+      io.disconnect()
+      cb()
+    },
+    { rootMargin },
+  )
+  io.observe(target)
+  return () => io.disconnect()
+}
