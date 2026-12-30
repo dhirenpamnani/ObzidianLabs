@@ -1,32 +1,38 @@
-# React + TypeScript + Vite
+# Obzidian Labs website
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Marketing site for Obzidian Labs, an AI engineering studio: Claude integrations, workflow automation, custom software and interactive 3D websites.
 
-Currently, two official plugins are available:
+Built with Vite, React 19, TypeScript, Tailwind CSS 4 and framer-motion. The site is static, so it suits Cloudflare Pages.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm install
+npm run dev      # local dev server
+npm run build    # type-check + production build into dist/
+npm run preview  # serve the production build
+npm run lint
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Page structure
+
+| Section | File | Notes |
+|---|---|---|
+| Navbar | `src/components/Navbar.tsx` | Fixed glass bar, mobile menu |
+| 1. Hero | `src/components/Hero.tsx` | WebGL2 shader background (21st.dev animated-shader-hero, recolored) |
+| 2. Services | `src/components/Services.tsx` + `src/components/ui/service-card.tsx` | 4 cards based on 21st.dev card-7 |
+| 3. Why us | `src/components/WhyUs.tsx` | Neural vortex shader from the previous site, recolored |
+| 4. Contact + footer | `src/components/Contact.tsx` | |
+
+All buttons use `LiquidButton` (`src/components/ui/liquid-glass-button.tsx`, from 21st.dev liquid-glass-button).
+
+## Brand
+
+Colors and fonts follow `color.md`. They are defined as Tailwind theme tokens (`obz-orange`, `obz-ink`, and so on) in `src/index.css`. Copy comes from `content.md`.
+
+Service images are Unsplash photos, self-hosted in `public/images/services/`.
+
+## Cloudflare Pages
+
+- Build command: `npm run build`
+- Output directory: `dist`
+
+The previous site is on the `backup_master` branch.

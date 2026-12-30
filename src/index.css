@@ -1,91 +1,96 @@
 @import "tailwindcss";
 
+/* Touch screens: hover reveals are shown by default instead. */
+@custom-variant touch (@media (hover: none));
+
 @theme {
-  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-heading: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-brand: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
 
-  --color-obsidian: #060504;
-  --color-obsidian-soft: #0e0b09;
-  --color-ember-50: #fff8f1;
-  --color-ember-100: #ffecd9;
-  --color-ember-200: #ffd4a8;
-  --color-ember-300: #ffb066;
-  --color-ember-400: #ff9433;
-  --color-ember-500: #f97316;
-  --color-ember-600: #ea580c;
-  --color-ember-700: #c2410c;
-  --color-ember-800: #9a3412;
-  --color-ember-900: #7c2d12;
-  --color-ink-900: #1c1917;
-  --color-ink-700: #44403c;
-  --color-ink-500: #78716c;
+  /* Brand palette: color.md */
+  --color-obz-orange: #d97757;
+  --color-obz-white: #ffffff;
+  --color-obz-ink: #141413;
+  --color-obz-muted: #5e5d59;
+  --color-obz-border: #e4e1da;
 
-  --animate-marquee: marquee 40s linear infinite;
+  /* Tints derived from the palette for depth on dark backgrounds */
+  --color-obz-sand: #f4f2ed; /* light section background, a lift of --color-obz-border */
+  --color-obz-tagline: rgb(255 255 255 / 0.78);
+
+  --animate-fade-in-down: fade-in-down 0.8s ease-out both;
+  --animate-fade-in-up: fade-in-up 0.8s ease-out both;
+  --animate-cue: cue 2s ease-in-out infinite;
+
+  @keyframes fade-in-down {
+    from { opacity: 0; transform: translateY(-20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes fade-in-up {
+    from { opacity: 0; transform: translateY(30px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes cue {
+    0%, 100% { transform: translateY(0); opacity: 0.5; }
+    50% { transform: translateY(8px); opacity: 1; }
+  }
 }
 
 @layer base {
-  * {
-    @apply border-ember-100;
-  }
-
   html {
     scroll-behavior: smooth;
+    scroll-padding-top: 84px;
   }
-
   body {
-    @apply bg-ember-50 text-ink-900 font-sans antialiased;
-    font-size: 16px;
+    @apply bg-obz-ink font-sans text-white antialiased;
+    overflow-x: hidden;
   }
-
   ::selection {
-    @apply bg-ember-400/30 text-ember-900;
+    background: rgb(217 119 87 / 0.35);
+    color: #fff;
   }
-
-  ::-webkit-scrollbar {
-    width: 10px;
+  :focus-visible {
+    outline: 2px solid var(--color-obz-orange);
+    outline-offset: 3px;
   }
-  ::-webkit-scrollbar-track {
-    background: transparent;
-  }
-  ::-webkit-scrollbar-thumb {
-    background: var(--color-ember-300);
-    border-radius: 999px;
-  }
+  ::-webkit-scrollbar { width: 10px; }
+  ::-webkit-scrollbar-track { background: var(--color-obz-ink); }
+  ::-webkit-scrollbar-thumb { background: #3a3835; border-radius: 999px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--color-obz-orange); }
 }
 
 @layer utilities {
-  .glass-light {
-    @apply bg-white/70 backdrop-blur-xl border border-white/60 shadow-[0_8px_32px_-8px_rgba(234,88,12,0.15)];
-  }
-
-  .glass-dark {
-    @apply bg-black/40 backdrop-blur-xl border border-white/10 shadow-[0_8px_32px_-8px_rgba(0,0,0,0.6)];
-  }
-
-  .text-gradient-ember {
-    background: linear-gradient(135deg, #ff9433 0%, #f97316 45%, #ea580c 100%);
+  .text-gradient-light {
+    background: linear-gradient(180deg, #ffffff 20%, #f1ddd3);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
   }
+  .text-gradient-orange {
+    /* #D97757 with a soft white sheen drifting across */
+    background: linear-gradient(100deg, #d97757 0%, #d97757 40%, rgb(255 255 255 / 0.55) 50%, #d97757 60%, #d97757 100%);
+    background-size: 250% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: gradient-shift 7s ease-in-out infinite;
+  }
+  .anim-delay-200 { animation-delay: 0.2s; }
+  .anim-delay-400 { animation-delay: 0.4s; }
+  .anim-delay-600 { animation-delay: 0.6s; }
+  .anim-delay-800 { animation-delay: 0.8s; }
+}
+
+@keyframes gradient-shift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
-  }
-}
-
-@keyframes marquee {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-50%);
   }
 }
